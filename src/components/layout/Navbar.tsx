@@ -44,6 +44,28 @@ export function Navbar({ user }: NavbarProps) {
             <Link href="/" className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-50">
               Parkingi
             </Link>
+            {user && (
+              <>
+                <Link
+                  href="/dashboard"
+                  className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-50"
+                >
+                  Moje konto
+                </Link>
+                <Link
+                  href="/favorites"
+                  className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-50"
+                >
+                  Ulubione
+                </Link>
+                <Link
+                  href="/vehicles"
+                  className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-50"
+                >
+                  Moje pojazdy
+                </Link>
+              </>
+            )}
             {user?.isAdmin && (
               <Link
                 href="/admin"
@@ -58,9 +80,12 @@ export function Navbar({ user }: NavbarProps) {
         <div className="flex items-center gap-3">
           {user ? (
             <div className="flex items-center gap-3">
-              <span className="hidden sm:inline-block text-sm text-zinc-600 dark:text-zinc-400">
+              <Link
+                href="/dashboard"
+                className="hidden sm:inline-block text-sm font-medium text-zinc-700 hover:text-blue-600 dark:text-zinc-300 dark:hover:text-blue-400"
+              >
                 {user.name || user.email}
-              </span>
+              </Link>
               <button
                 onClick={handleLogout}
                 className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"

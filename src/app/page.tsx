@@ -19,36 +19,22 @@ export default async function Home() {
         Wyszukuj wolne miejsca, rezerwuj z wyprzedzeniem i zarządzaj swoimi pojazdami w jednym prostym panelu.
       </p>
 
-      <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-        {user ? (
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Witaj ponownie, <strong>{user.name || user.email}</strong>!
-            </span>
-            <Link
-              href="/admin"
-              className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
-            >
-              Przejdź do panelu
-            </Link>
-          </div>
-        ) : (
-          <>
-            <Link
-              href="/register"
-              className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition"
-            >
-              Rozpocznij teraz
-            </Link>
-            <Link
-              href="/login"
-              className="rounded-lg border border-zinc-300 px-6 py-3 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 transition dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              Zaloguj się
-            </Link>
-          </>
-        )}
-      </div>
+      {!user && (
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+          <Link
+            href="/register"
+            className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition"
+          >
+            Rozpocznij teraz
+          </Link>
+          <Link
+            href="/login"
+            className="rounded-lg border border-zinc-300 px-6 py-3 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 transition dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            Zaloguj się
+          </Link>
+        </div>
+      )}
 
       <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-3 max-w-4xl w-full text-left">
         <div className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
