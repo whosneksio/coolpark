@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 interface UserProfile {
   id: string;
@@ -45,9 +46,6 @@ export default function DashboardPage() {
   } | null>(null);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  // Subskrybowanie
-  const [isSubscribing, setIsSubscribing] = useState(false);
-
   useEffect(() => {
     let ignore = false;
     Promise.all([
@@ -69,25 +67,6 @@ export default function DashboardPage() {
       ignore = true;
     };
   }, []);
-
-  async function handleSubscribe() {
-    if (!confirm('Czy chcesz aktywować subskrypcję?')) return;
-    setIsSubscribing(true);
-    try {
-      const res = await fetch('/api/user/subscription', { method: 'POST' });
-      const data = await res.json();
-      if (res.ok && data.subscription) {
-        setSubscription(data.subscription);
-        alert('Subskrypcja została pomyślnie aktywowana!');
-      } else {
-        alert(data.message || 'Błąd podczas aktywacji subskrypcji.');
-      }
-    } catch {
-      alert('Błąd połączenia z serwerem.');
-    } finally {
-      setIsSubscribing(false);
-    }
-  }
 
   async function handleCancelSubscription() {
     if (!confirm('Czy na pewno chcesz anulować obecną subskrypcję?')) return;
@@ -297,13 +276,12 @@ export default function DashboardPage() {
                   Anuluj subskrypcję
                 </button>
               ) : (
-                <button
-                  onClick={handleSubscribe}
-                  disabled={isSubscribing}
-                  className="w-full rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition"
+                <Link
+                  href="/subscription"
+                  className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
                 >
-                  {isSubscribing ? 'Aktywowanie...' : 'Aktywuj subskrypcję'}
-                </button>
+                  Aktywuj subskrypcję
+                </Link>
               )}
             </div>
           </div>

@@ -76,7 +76,7 @@ export default async function Home() {
 
             <div className="mt-6">
               <Link
-                href={user ? '/dashboard#subskrypcje' : '/register'}
+                href={user ? '/subscription' : '/register'}
                 className="flex w-full items-center justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-blue-700 shadow-sm transition hover:bg-blue-50"
               >
                 {user ? 'Aktywuj subskrypcję →' : 'Załóż konto i subskrybuj →'}
