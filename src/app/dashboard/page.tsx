@@ -16,7 +16,6 @@ interface SubscriptionPlan {
   name: string;
   pricePln: number;
   durationDays: number;
-  popular?: boolean;
   description: string;
   features: string[];
 }
@@ -32,7 +31,7 @@ interface UserSubscription {
 export default function DashboardPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [subscription, setSubscription] = useState<UserSubscription | null>(null);
-  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [plan, setPlan] = useState<SubscriptionPlan | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Modal zmiany hasła
@@ -47,7 +46,7 @@ export default function DashboardPage() {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   // Subskrybowanie
-  const [subscribingId, setSubscribingId] = useState<string | null>(null);
+  const [isSubscribing, setIsSubscribing] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -59,7 +58,7 @@ export default function DashboardPage() {
         if (ignore) return;
         if (userRes.user) setProfile(userRes.user);
         if (subRes.subscription) setSubscription(subRes.subscription);
-        if (subRes.plans) setPlans(subRes.plans);
+        if (subRes.plan) setPlan(subRes.plan);
       })
       .catch((err) => console.error(err))
       .finally(() => {
@@ -71,15 +70,11 @@ export default function DashboardPage() {
     };
   }, []);
 
-  async function handleSubscribe(planId: string) {
-    if (!confirm('Czy chcesz aktywować wybraną subskrypcję?')) return;
-    setSubscribingId(planId);
+  async function handleSubscribe() {
+    if (!confirm('Czy chcesz aktywować subskrypcję?')) return;
+    setIsSubscribing(true);
     try {
-      const res = await fetch('/api/user/subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId }),
-      });
+      const res = await fetch('/api/user/subscription', { method: 'POST' });
       const data = await res.json();
       if (res.ok && data.subscription) {
         setSubscription(data.subscription);
@@ -90,7 +85,7 @@ export default function DashboardPage() {
     } catch {
       alert('Błąd połączenia z serwerem.');
     } finally {
-      setSubscribingId(null);
+      setIsSubscribing(false);
     }
   }
 
@@ -247,100 +242,72 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 2. SUBSKRYPCJA I PAKIETY */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-100 dark:border-zinc-800">
+      {/* 2. SUBSKRYPCJA (JEDEN PROSTY PLAN) */}
+      <div
+        id="subskrypcje"
+        className="max-w-2xl scroll-mt-24 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-100 dark:border-zinc-800">
           <div>
-            <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
-              Pakiety i Subskrypcje Parkingowe
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+              Subskrypcja
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              Wybierz abonament dopasowany do Twoich potrzeb i parkuj bez dodatkowych opłat.
+              {plan?.description || 'Jeden prosty abonament na wygodne parkowanie.'}
             </p>
           </div>
 
           {subscription ? (
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  ● Subskrypcja aktywna
-                </span>
-                <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Ważna do: {new Date(subscription.endsAt).toLocaleDateString('pl-PL')}
-                </p>
-              </div>
-              <button
-                onClick={handleCancelSubscription}
-                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 transition"
-              >
-                Anuluj
-              </button>
-            </div>
+            <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              ● Aktywna do {new Date(subscription.endsAt).toLocaleDateString('pl-PL')}
+            </span>
           ) : (
             <span className="inline-flex items-center rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-              Brak aktywnego abonamentu
+              Nieaktywna
             </span>
           )}
         </div>
 
-        {/* KARTY PLANÓW */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
-          {plans.map((plan) => (
-            <div
-              key={plan.id}
-              className={`relative flex flex-col justify-between rounded-2xl p-6 border transition-all ${
-                plan.popular
-                  ? 'border-blue-500 bg-blue-50/20 shadow-md dark:border-blue-600 dark:bg-blue-950/20'
-                  : 'border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900'
-              }`}
-            >
-              {plan.popular && (
-                <span className="absolute -top-3 right-6 rounded-full bg-blue-600 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm">
-                  Najpopularniejszy
+        {plan && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="space-y-3">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+                  {plan.pricePln} zł
                 </span>
-              )}
-
-              <div>
-                <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">{plan.name}</h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 min-h-[32px]">
-                  {plan.description}
-                </p>
-
-                <div className="mt-5 mb-6 flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
-                    {plan.pricePln} zł
-                  </span>
-                  <span className="text-xs text-zinc-500">
-                    / {plan.durationDays === 365 ? 'rok' : 'miesiąc'}
-                  </span>
-                </div>
-
-                <ul className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-300">
-                  {plan.features.map((feature, i) => (
-                    <li key={i} className="flex items-center gap-2">
-                      <span className="text-blue-600 font-bold">✓</span>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
+                <span className="text-xs text-zinc-500">/ miesiąc</span>
               </div>
 
-              <div className="mt-8 pt-4 border-t border-zinc-100 dark:border-zinc-800">
-                <button
-                  onClick={() => handleSubscribe(plan.id)}
-                  disabled={subscribingId === plan.id}
-                  className={`w-full rounded-xl py-2.5 text-xs font-semibold shadow-sm transition ${
-                    plan.popular
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : 'bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200'
-                  } disabled:opacity-50`}
-                >
-                  {subscribingId === plan.id ? 'Aktywowanie...' : 'Wybierz ten plan'}
-                </button>
-              </div>
+              <ul className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                {plan.features.map((feature, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <span className="text-blue-600 font-bold">✓</span>
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          ))}
-        </div>
+
+            <div className="sm:min-w-[180px]">
+              {subscription ? (
+                <button
+                  onClick={handleCancelSubscription}
+                  className="w-full rounded-xl border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/30 transition"
+                >
+                  Anuluj subskrypcję
+                </button>
+              ) : (
+                <button
+                  onClick={handleSubscribe}
+                  disabled={isSubscribing}
+                  className="w-full rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition"
+                >
+                  {isSubscribing ? 'Aktywowanie...' : 'Aktywuj subskrypcję'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* MODAL (WYSKAKUJĄCE OKIENKO) ZMIANY HASŁA */}
