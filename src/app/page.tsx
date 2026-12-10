@@ -5,22 +5,41 @@ export default async function Home() {
   const user = await getCurrentUser().catch(() => null);
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-4 py-16 sm:px-6 lg:px-8 text-center">
-      <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-6">
-        ✨ Witamy w systemie CoolPark
-      </div>
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+      <section className="space-y-4">
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+            Tutorial
+          </span>
+          <h2 className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+            Jak korzystać z CoolPark
+          </h2>
+        </div>
 
-      <h1 className="max-w-2xl text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl text-zinc-900 dark:text-zinc-50">
-        Inteligentne i wygodne <br className="hidden sm:inline" />
-        <span className="text-blue-600">parkowanie miejskie</span>
-      </h1>
-
-      <p className="mt-6 max-w-xl text-lg text-zinc-600 dark:text-zinc-400">
-        Wyszukuj wolne miejsca, rezerwuj z wyprzedzeniem i zarządzaj swoimi pojazdami w jednym prostym panelu.
-      </p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-left">
+          <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+            <div className="text-base font-bold text-blue-600 mb-1.5">01. Znajdź miejsce</div>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Przeglądaj mapy parkingowe i sprawdzaj dostępność wolnych miejsc na bieżąco.
+            </p>
+          </div>
+          <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+            <div className="text-base font-bold text-blue-600 mb-1.5">02. Zarezerwuj</div>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Wybierz ramy czasowe, dodaj swój pojazd i bezpiecznie zarezerwuj miejsce online.
+            </p>
+          </div>
+          <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+            <div className="text-base font-bold text-blue-600 mb-1.5">03. Parkuj bez stresu</div>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Twoje miejsce czeka na Ciebie w wyznaczonych godzinach bez krążenia po parkingu.
+            </p>
+          </div>
+        </div>
+      </section>
 
       {!user && (
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+        <div className="mt-8 flex flex-wrap items-center gap-4">
           <Link
             href="/register"
             className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition"
@@ -35,27 +54,6 @@ export default async function Home() {
           </Link>
         </div>
       )}
-
-      <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-3 max-w-4xl w-full text-left">
-        <div className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
-          <div className="text-xl font-bold text-blue-600 mb-2">01. Znajdź miejsce</div>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Przeglądaj mapy parkingowe i sprawdzaj dostępność wolnych miejsc na bieżąco.
-          </p>
-        </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
-          <div className="text-xl font-bold text-blue-600 mb-2">02. Zarezerwuj</div>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Wybierz ramy czasowe, dodaj swój pojazd i bezpiecznie zarezerwuj miejsce online.
-          </p>
-        </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
-          <div className="text-xl font-bold text-blue-600 mb-2">03. Parkuj bez stresu</div>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Twoje miejsce czeka na Ciebie w wyznaczonych godzinach bez krążenia po parkingu.
-          </p>
-        </div>
-      </div>
     </div>
   );
 }

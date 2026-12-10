@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 interface User {
   id: string;
@@ -16,6 +16,7 @@ interface NavbarProps {
 
 export function Navbar({ user }: NavbarProps) {
   const router = useRouter();
+  const pathname = usePathname();
 
   async function handleLogout() {
     try {
@@ -26,6 +27,46 @@ export function Navbar({ user }: NavbarProps) {
       console.error('Błąd wylogowania:', err);
     }
   }
+
+  const linkClass = (href: string) =>
+    `whitespace-nowrap rounded-md px-2.5 py-1.5 transition-colors ${
+      pathname === href
+        ? 'bg-blue-50 font-semibold text-blue-600 dark:bg-blue-950/50 dark:text-blue-400'
+        : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-50'
+    }`;
+
+  const navLinks = (
+    <>
+      <Link href="/" className={linkClass('/')}>
+        Parkingi
+      </Link>
+      {user && (
+        <>
+          <Link href="/dashboard" className={linkClass('/dashboard')}>
+            Moje konto
+          </Link>
+          <Link href="/favorites" className={linkClass('/favorites')}>
+            Ulubione parkingi
+          </Link>
+          <Link href="/vehicles" className={linkClass('/vehicles')}>
+            Moje pojazdy
+          </Link>
+        </>
+      )}
+      {user?.isAdmin && (
+        <Link
+          href="/admin"
+          className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+            pathname === '/admin'
+              ? 'bg-amber-500/25 text-amber-700 dark:text-amber-300'
+              : 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400'
+          }`}
+        >
+          Panel Admina
+        </Link>
+      )}
+    </>
+  );
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-zinc-200 bg-white/80 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/80">
@@ -40,40 +81,8 @@ export function Navbar({ user }: NavbarProps) {
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-zinc-600 dark:text-zinc-400">
-            <Link href="/" className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-50">
-              Parkingi
-            </Link>
-            {user && (
-              <>
-                <Link
-                  href="/dashboard"
-                  className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-50"
-                >
-                  Moje konto
-                </Link>
-                <Link
-                  href="/favorites"
-                  className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-50"
-                >
-                  Ulubione
-                </Link>
-                <Link
-                  href="/vehicles"
-                  className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-50"
-                >
-                  Moje pojazdy
-                </Link>
-              </>
-            )}
-            {user?.isAdmin && (
-              <Link
-                href="/admin"
-                className="rounded-md bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/20"
-              >
-                Panel Admina
-              </Link>
-            )}
+          <nav className="hidden md:flex items-center gap-2 text-sm font-medium">
+            {navLinks}
           </nav>
         </div>
 
@@ -111,6 +120,11 @@ export function Navbar({ user }: NavbarProps) {
           )}
         </div>
       </div>
+
+      {/* Pasek zakładek widoczny na węższych ekranach / oknach */}
+      <nav className="flex md:hidden items-center gap-2 overflow-x-auto border-t border-zinc-100 px-4 py-2 text-sm font-medium dark:border-zinc-800/80">
+        {navLinks}
+      </nav>
     </header>
   );
 }
