@@ -89,7 +89,7 @@ export default function VehiclesPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-3xl space-y-6">
       <div className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50 mb-1">
           Twoje Auta ({vehicles.length})

@@ -64,7 +64,7 @@ export default function FavoritesPage() {
   const otherMaps = maps.filter((m) => !favoriteIds.includes(m.id));
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-center justify-between mb-6">
           <div>

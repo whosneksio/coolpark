@@ -5,7 +5,7 @@ export default async function Home() {
   const user = await getCurrentUser().catch(() => null);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
+    <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12 items-start">
         {/* Lewa kolumna: Tutorial + CTA dla niezalogowanych */}
         <div className="md:col-span-8 space-y-8">

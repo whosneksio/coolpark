@@ -183,12 +183,14 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          <div className="pt-4 flex justify-between items-center">
-            <span className="text-zinc-500 dark:text-zinc-400">Rola</span>
-            <span className="font-medium text-zinc-900 dark:text-zinc-100 capitalize">
-              {profile?.isAdmin ? 'Administrator' : 'Użytkownik standardowy'}
-            </span>
-          </div>
+          {profile?.isAdmin && (
+            <div className="pt-4 flex justify-between items-center">
+              <span className="text-zinc-500 dark:text-zinc-400">Rola</span>
+              <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                Administrator
+              </span>
+            </div>
+          )}
 
           <div className="pt-4 flex justify-between items-center">
             <span className="text-zinc-500 dark:text-zinc-400">Hasło</span>

@@ -14,7 +14,7 @@ export default async function SubscriptionLayout({
 
   return (
     <div className="flex-1 bg-zinc-50 dark:bg-zinc-950">
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-8 border-b border-zinc-200 pb-5 dark:border-zinc-800">
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             Aktywacja Subskrypcji
