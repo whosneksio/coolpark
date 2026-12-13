@@ -32,6 +32,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return jsonError(401, 'UNAUTHENTICATED');
+  if (user.isAdmin) {
+    return jsonError(403, 'FORBIDDEN', 'Administrator nie może tworzyć rezerwacji.');
+  }
 
   const body = await readJson(request);
   if (body === BAD_JSON) return jsonError(400, 'INVALID_JSON');
@@ -89,6 +92,17 @@ export async function POST(request: Request) {
       endsAt,
       status: 'confirmed',
     });
+
+    await tx.orm.public.ParkingSpot.where({ id: parkingSpotId }).update({
+      isAvailable: false,
+    });
+
+    const map = await tx.orm.public.ParkingMap.where({ id: spot.parkingMapId }).first();
+    if (map) {
+      await tx.orm.public.ParkingMap.where({ id: map.id }).update({
+        freeSpots: Math.max(0, map.freeSpots - 1),
+      });
+    }
 
     return { reservation };
   });

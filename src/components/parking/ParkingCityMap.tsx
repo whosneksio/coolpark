@@ -18,9 +18,36 @@ interface ParkingCityMapProps {
 
 const DEFAULT_CENTER: [number, number] = [52.2297, 21.0122];
 const POLAND_CENTER: [number, number] = [52.0693, 19.4803];
-const CACHE_KEY = 'coolpark:geocode:v1';
+const CACHE_KEY = 'coolpark:geocode:v2';
 
 const memoryGeoCache = new Map<string, Coords | null>();
+
+function buildLocationQueries(location: string, name?: string): string[] {
+  const candidates: string[] = [];
+  const pushUnique = (val: string) => {
+    const normalized = val.replace(/\s+/g, ' ').replace(/,\s*,+/g, ',').replace(/^,\s*|,\s*$/g, '').trim();
+    if (normalized && !candidates.includes(normalized)) {
+      candidates.push(normalized);
+    }
+  };
+
+  pushUnique(location);
+
+  // Strip common Polish street prefixes (ul., al., pl., os.) and postal codes (00-120)
+  // that frequently cause Nominatim to return 0 results.
+  const cleaned = location
+    .replace(/\b(ul|al|pl|os)\.\s*/gi, '')
+    .replace(/\b\d{2}-\d{3}\b/g, '');
+  pushUnique(cleaned);
+
+  // Fallback: "<name>, <city>" (helpful for well-known places like malls/landmarks)
+  const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
+  if (name && parts.length > 0) {
+    pushUnique(`${name}, ${parts[parts.length - 1]}`);
+  }
+
+  return candidates;
+}
 
 function readCachedCoords(location: string): Coords | null | undefined {
   if (memoryGeoCache.has(location)) return memoryGeoCache.get(location);
@@ -50,34 +77,45 @@ function writeCachedCoords(location: string, coords: Coords | null) {
   }
 }
 
-async function geocodeLocation(location: string, signal: AbortSignal): Promise<Coords | null> {
+async function queryNominatim(query: string, signal: AbortSignal): Promise<Coords | null> {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+  const res = await fetch(url, {
+    signal,
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+
+  const results = (await res.json()) as Array<{ lat: string; lon: string }>;
+  if (!Array.isArray(results) || results.length === 0) return null;
+
+  const lat = Number.parseFloat(results[0].lat);
+  const lng = Number.parseFloat(results[0].lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  return { lat, lng };
+}
+
+async function geocodeLocation(
+  location: string,
+  name: string,
+  signal: AbortSignal,
+): Promise<Coords | null> {
   const cached = readCachedCoords(location);
   if (cached !== undefined) return cached;
 
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(location)}`;
-    const res = await fetch(url, {
-      signal,
-      headers: { Accept: 'application/json' },
-    });
-    if (!res.ok) return null;
-
-    const results = (await res.json()) as Array<{ lat: string; lon: string }>;
-    if (!Array.isArray(results) || results.length === 0) {
-      writeCachedCoords(location, null);
-      return null;
+    const queries = buildLocationQueries(location, name);
+    for (const query of queries) {
+      if (signal.aborted) return null;
+      const coords = await queryNominatim(query, signal);
+      if (coords) {
+        writeCachedCoords(location, coords);
+        return coords;
+      }
     }
 
-    const lat = Number.parseFloat(results[0].lat);
-    const lng = Number.parseFloat(results[0].lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      writeCachedCoords(location, null);
-      return null;
-    }
-
-    const coords = { lat, lng };
-    writeCachedCoords(location, coords);
-    return coords;
+    writeCachedCoords(location, null);
+    return null;
   } catch {
     return null;
   }
@@ -203,7 +241,7 @@ export function ParkingCityMap({
       if (active) setIsGeocoding(true);
       for (const item of uncachedMaps) {
         if (controller.signal.aborted) break;
-        const resolved = await geocodeLocation(item.location, controller.signal);
+        const resolved = await geocodeLocation(item.location, item.name, controller.signal);
         if (resolved && active) {
           setCoordsByMapId((prev) => ({ ...prev, [item.id]: resolved }));
         }

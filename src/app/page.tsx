@@ -3,6 +3,7 @@ import {
   ParkingDirectory,
   type ParkingMapItem,
 } from '@/components/parking/ParkingDirectory';
+import type { VehicleOption } from '@/components/parking/ParkingReservationForm';
 import { getCurrentUser } from '@/lib/auth/session';
 import { db } from '@/lib/prisma/db';
 
@@ -21,12 +22,31 @@ export default async function Home() {
     initialMaps = [];
   }
 
+  let initialVehicles: VehicleOption[] = [];
+  if (user) {
+    try {
+      const vehicles = await db.orm.public.Vehicle.where({ userId: user.id }).all();
+      initialVehicles = vehicles.map((v) => ({
+        id: v.id,
+        name: v.name,
+        licensePlate: v.licensePlate,
+      }));
+    } catch {
+      initialVehicles = [];
+    }
+  }
+
   return (
     <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12 items-start">
         {/* Lewa kolumna: Mapa i lista parkingów */}
         <div className={isAdmin ? 'md:col-span-12' : 'md:col-span-8'}>
-          <ParkingDirectory initialMaps={initialMaps} isAdmin={isAdmin} />
+          <ParkingDirectory
+            initialMaps={initialMaps}
+            isAdmin={isAdmin}
+            isAuthenticated={Boolean(user)}
+            initialVehicles={initialVehicles}
+          />
         </div>
 
         {/* Prawa kolumna (z boku): Reklama subskrypcji dla gości i zwykłych użytkowników */}

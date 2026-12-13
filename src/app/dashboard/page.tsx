@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 interface UserProfile {
   id: string;
@@ -29,10 +30,35 @@ interface UserSubscription {
   amountCents: number;
 }
 
+interface UserReservation {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  status: string;
+  createdAt: string;
+  parkingSpot: {
+    id: string;
+    label: string;
+    parkingMap: {
+      id: string;
+      name: string;
+      location: string;
+    };
+  };
+  vehicle: {
+    id: string;
+    name: string;
+    licensePlate: string;
+  };
+}
+
 export default function DashboardPage() {
+  const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [subscription, setSubscription] = useState<UserSubscription | null>(null);
   const [plan, setPlan] = useState<SubscriptionPlan | null>(null);
+  const [reservations, setReservations] = useState<UserReservation[]>([]);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Modal zmiany hasła
@@ -51,12 +77,14 @@ export default function DashboardPage() {
     Promise.all([
       fetch('/api/auth/me').then((r) => r.json()),
       fetch('/api/user/subscription').then((r) => r.json()),
+      fetch('/api/user/reservations').then((r) => r.json()),
     ])
-      .then(([userRes, subRes]) => {
+      .then(([userRes, subRes, resRes]) => {
         if (ignore) return;
         if (userRes.user) setProfile(userRes.user);
         if (subRes.subscription) setSubscription(subRes.subscription);
         if (subRes.plan) setPlan(subRes.plan);
+        if (Array.isArray(resRes.reservations)) setReservations(resRes.reservations);
       })
       .catch((err) => console.error(err))
       .finally(() => {
@@ -67,6 +95,28 @@ export default function DashboardPage() {
       ignore = true;
     };
   }, []);
+
+  async function handleCancelReservation(reservationId: string) {
+    if (!confirm('Czy na pewno chcesz anulować tę rezerwację?')) return;
+    setCancellingId(reservationId);
+    try {
+      const res = await fetch(`/api/user/reservations/${reservationId}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setReservations((prev) =>
+          prev.map((r) => (r.id === reservationId ? { ...r, status: 'cancelled' } : r)),
+        );
+        router.refresh();
+      } else {
+        alert('Nie udało się anulować rezerwacji.');
+      }
+    } catch {
+      alert('Błąd połączenia z serwerem.');
+    } finally {
+      setCancellingId(null);
+    }
+  }
 
   async function handleCancelSubscription() {
     if (!confirm('Czy na pewno chcesz anulować obecną subskrypcję?')) return;
@@ -223,7 +273,105 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 2. SUBSKRYPCJA (JEDEN PROSTY PLAN) */}
+      {/* 2. MOJE REZERWACJE */}
+      {!profile?.isAdmin && (
+        <div
+          id="rezerwacje"
+          className="max-w-2xl scroll-mt-24 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 space-y-6"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
+            <div>
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                Moje rezerwacje ({reservations.filter((r) => r.status === 'confirmed').length})
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                Lista Twoich zarezerwowanych miejsc parkingowych i przypisanych pojazdów.
+              </p>
+            </div>
+            <Link
+              href="/"
+              className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300"
+            >
+              + Zarezerwuj miejsce →
+            </Link>
+          </div>
+
+          {reservations.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-200 p-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              Nie masz jeszcze żadnych rezerwacji. Wybierz parking w zakładce{' '}
+              <Link href="/" className="font-semibold text-blue-600 hover:underline dark:text-blue-300">
+                Parkingi
+              </Link>
+              .
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {reservations.map((res) => {
+                const isConfirmed = res.status === 'confirmed';
+                return (
+                  <div
+                    key={res.id}
+                    className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-800/40"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                          {res.parkingSpot.parkingMap.name}
+                        </span>
+                        <span className="rounded-md bg-blue-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                          Miejsce {res.parkingSpot.label}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            isConfirmed
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                              : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300'
+                          }`}
+                        >
+                          {isConfirmed ? 'Potwierdzona' : 'Anulowana'}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {res.parkingSpot.parkingMap.location}
+                      </p>
+
+                      <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                        Auto: <strong>{res.vehicle.name}</strong> ({res.vehicle.licensePlate})
+                      </p>
+
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {new Date(res.startsAt).toLocaleString('pl-PL', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}{' '}
+                        —{' '}
+                        {new Date(res.endsAt).toLocaleString('pl-PL', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
+                      </p>
+                    </div>
+
+                    {isConfirmed && (
+                      <button
+                        type="button"
+                        disabled={cancellingId === res.id}
+                        onClick={() => handleCancelReservation(res.id)}
+                        className="shrink-0 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/30"
+                      >
+                        {cancellingId === res.id ? 'Anulowanie...' : 'Anuluj rezerwację'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3. SUBSKRYPCJA (JEDEN PROSTY PLAN) */}
       <div
         id="subskrypcje"
         className="max-w-2xl scroll-mt-24 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 space-y-6"

@@ -11,14 +11,44 @@ export async function DELETE(
 
   const { id } = await params;
 
-  const reservation = await db.orm.public.Reservation
-    .where({ id, userId: user.id })
-    .first();
+  const cancelled = await db.transaction(async (tx) => {
+    const reservation = await tx.orm.public.Reservation
+      .where({ id, userId: user.id })
+      .first();
 
-  if (!reservation) return jsonError(404, 'NOT_FOUND');
+    if (!reservation) return null;
 
-  // Oznaczamy jako anulowaną lub usuwamy
-  await db.orm.public.Reservation.where({ id }).update({ status: 'cancelled' });
+    if (reservation.status !== 'cancelled') {
+      await tx.orm.public.Reservation.where({ id }).update({ status: 'cancelled' });
+
+      const otherConfirmed = await tx.orm.public.Reservation
+        .where({ parkingSpotId: reservation.parkingSpotId, status: 'confirmed' })
+        .first();
+
+      if (!otherConfirmed) {
+        const spot = await tx.orm.public.ParkingSpot
+          .where({ id: reservation.parkingSpotId })
+          .first();
+        if (spot && !spot.isAvailable) {
+          await tx.orm.public.ParkingSpot.where({ id: spot.id }).update({
+            isAvailable: true,
+          });
+          const map = await tx.orm.public.ParkingMap
+            .where({ id: spot.parkingMapId })
+            .first();
+          if (map) {
+            await tx.orm.public.ParkingMap.where({ id: map.id }).update({
+              freeSpots: Math.min(map.totalSpots, map.freeSpots + 1),
+            });
+          }
+        }
+      }
+    }
+
+    return reservation;
+  });
+
+  if (!cancelled) return jsonError(404, 'NOT_FOUND');
 
   return jsonOk({ ok: true });
 }

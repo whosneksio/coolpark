@@ -3,6 +3,12 @@
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  getDefaultReservationWindow,
+  ParkingReservationForm,
+  type VehicleOption,
+} from './ParkingReservationForm';
 import { useParkingSearch } from './ParkingSearchContext';
 
 const ParkingCityMap = dynamic(
@@ -35,14 +41,35 @@ export interface ParkingMapItem {
 interface ParkingDirectoryProps {
   initialMaps: ParkingMapItem[];
   isAdmin: boolean;
+  isAuthenticated: boolean;
+  initialVehicles: VehicleOption[];
 }
 
 /** Interactive directory of available parkings with live search and admin creation form. */
-export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps) {
-  const [maps, setMaps] = useState<ParkingMapItem[]>(initialMaps);
+export function ParkingDirectory({
+  initialMaps,
+  isAdmin,
+  isAuthenticated,
+  initialVehicles,
+}: ParkingDirectoryProps) {
+  const router = useRouter();
   const { searchQuery } = useParkingSearch();
   const [expandedMapId, setExpandedMapId] = useState<string | null>(null);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
+  const [defaultWindow, setDefaultWindow] = useState<{
+    startsAt: string;
+    endsAt: string;
+  } | null>(null);
+
+  function openParkingPanel(mapId: string, toggleIfAlreadyOpen = false) {
+    setSelectedMapId(mapId);
+    if (toggleIfAlreadyOpen && expandedMapId === mapId) {
+      setExpandedMapId(null);
+      return;
+    }
+    setDefaultWindow((prev) => prev ?? getDefaultReservationWindow());
+    setExpandedMapId(mapId);
+  }
 
   // Admin: formularz dodawania nowego parkingu
   const [newName, setNewName] = useState('');
@@ -55,20 +82,12 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
 
   const filteredMaps = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return maps;
-    return maps.filter(
+    if (!q) return initialMaps;
+    return initialMaps.filter(
       (map) =>
         map.name.toLowerCase().includes(q) || map.location.toLowerCase().includes(q),
     );
-  }, [maps, searchQuery]);
-
-  async function refreshMaps() {
-    const res = await fetch('/api/parking-maps');
-    const data = await res.json();
-    if (res.ok && Array.isArray(data.maps)) {
-      setMaps(data.maps);
-    }
-  }
+  }, [initialMaps, searchQuery]);
 
   async function handleCreateParking(e: React.FormEvent) {
     e.preventDefault();
@@ -97,7 +116,7 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
 
       setNewName('');
       setNewLocation('');
-      await refreshMaps();
+      router.refresh();
       setAdminMessage({
         type: 'success',
         text: `Dodano parking "${data.map?.name ?? newName.trim()}".`,
@@ -200,10 +219,7 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
       <ParkingCityMap
         maps={filteredMaps}
         selectedMapId={selectedMapId}
-        onSelectMap={(id) => {
-          setSelectedMapId(id);
-          setExpandedMapId(id);
-        }}
+        onSelectMap={(id) => openParkingPanel(id, false)}
       />
 
       {/* Nagłówek listy */}
@@ -223,7 +239,7 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
         </div>
 
         {/* Lista parkingów */}
-        {maps.length === 0 ? (
+        {initialMaps.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
             Brak dostępnych parkingów.
           </div>
@@ -258,7 +274,18 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
                       : 'border-zinc-200 hover:border-blue-500/40 dark:border-zinc-800'
                   }`}
                 >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openParkingPanel(map.id, true)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openParkingPanel(map.id, true);
+                      }
+                    }}
+                    className="flex cursor-pointer flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
                     <div>
                       <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
                         {map.name}
@@ -276,8 +303,9 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedMapId(map.id);
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openParkingPanel(map.id, false);
                           document
                             .getElementById('parking-city-map')
                             ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -288,40 +316,32 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
                       </button>
                       <button
                         type="button"
-                        onClick={() => setExpandedMapId(isExpanded ? null : map.id)}
-                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openParkingPanel(map.id, true);
+                        }}
+                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"
                       >
-                        {isExpanded ? 'Ukryj miejsca' : 'Pokaż miejsca'}
+                        {isAdmin
+                          ? isExpanded
+                            ? 'Ukryj miejsca'
+                            : 'Pokaż miejsca'
+                          : isExpanded
+                            ? 'Ukryj'
+                            : 'Zarezerwuj miejsce'}
                       </button>
                     </div>
                   </div>
 
-                  {isExpanded && (
-                    <div className="mt-4 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                      {map.spots.length === 0 ? (
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                          Ten parking nie ma jeszcze dodanych miejsc postojowych.
-                        </p>
-                      ) : (
-                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 md:grid-cols-8">
-                          {map.spots.map((spot) => (
-                            <div
-                              key={spot.id}
-                              className={`flex flex-col items-center justify-center rounded-lg border px-2 py-2 text-center ${
-                                spot.isAvailable
-                                  ? 'border-emerald-200 bg-emerald-50/50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-300'
-                                  : 'border-red-200 bg-red-50/50 text-red-900 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300'
-                              }`}
-                            >
-                              <span className="text-xs font-bold">{spot.label}</span>
-                              <span className="text-[10px] opacity-75">
-                                {spot.isAvailable ? 'Wolne' : 'Zajęte'}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                  {isExpanded && defaultWindow && (
+                    <ParkingReservationForm
+                      map={map}
+                      isAdmin={isAdmin}
+                      isAuthenticated={isAuthenticated}
+                      vehicles={initialVehicles}
+                      defaultStartsAt={defaultWindow.startsAt}
+                      defaultEndsAt={defaultWindow.endsAt}
+                    />
                   )}
                 </div>
               );
