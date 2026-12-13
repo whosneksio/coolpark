@@ -76,8 +76,8 @@ export function Navbar({ user }: NavbarProps) {
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 font-bold text-white shadow-sm shadow-blue-500/20">
               P
             </div>
-            <span className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-              Cool<span className="text-blue-600">Park</span>
+            <span className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white">
+              Cool<span className="text-blue-600 dark:text-white">Park</span>
             </span>
           </Link>
 
