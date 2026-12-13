@@ -5,6 +5,7 @@ import {
 } from '@/components/parking/ParkingDirectory';
 import type { VehicleOption } from '@/components/parking/ParkingReservationForm';
 import { getCurrentUser } from '@/lib/auth/session';
+import { getUserFavorites } from '@/lib/parking/favorites';
 import { hasActiveUserSubscription } from '@/lib/parking/subscription';
 import { db } from '@/lib/prisma/db';
 
@@ -13,11 +14,13 @@ export const dynamic = 'force-dynamic';
 async function loadUserBookingContext(userId: string): Promise<{
   vehicles: VehicleOption[];
   hasActiveSubscription: boolean;
+  favoriteIds: string[];
 }> {
   try {
-    const [vehicles, hasActiveSubscription] = await Promise.all([
+    const [vehicles, hasActiveSubscription, favoriteIds] = await Promise.all([
       db.orm.public.Vehicle.where({ userId }).all(),
       hasActiveUserSubscription(userId),
+      getUserFavorites(userId),
     ]);
     return {
       vehicles: vehicles.map((v) => ({
@@ -26,9 +29,10 @@ async function loadUserBookingContext(userId: string): Promise<{
         licensePlate: v.licensePlate,
       })),
       hasActiveSubscription,
+      favoriteIds,
     };
   } catch {
-    return { vehicles: [], hasActiveSubscription: false };
+    return { vehicles: [], hasActiveSubscription: false, favoriteIds: [] };
   }
 }
 
@@ -47,7 +51,7 @@ export default async function Home() {
 
   const bookingContext = user
     ? await loadUserBookingContext(user.id)
-    : { vehicles: [], hasActiveSubscription: false };
+    : { vehicles: [], hasActiveSubscription: false, favoriteIds: [] };
 
   const subscriptionCard = !isAdmin ? (
     <div className="rounded-2xl border border-blue-500/30 bg-gradient-to-br from-blue-600 to-blue-700 p-6 text-white shadow-lg">
@@ -90,6 +94,7 @@ export default async function Home() {
         isAuthenticated={Boolean(user)}
         initialVehicles={bookingContext.vehicles}
         hasActiveSubscription={bookingContext.hasActiveSubscription}
+        initialFavoriteIds={bookingContext.favoriteIds}
         sidebarTop={subscriptionCard}
       />
     </div>

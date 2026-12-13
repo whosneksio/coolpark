@@ -44,6 +44,7 @@ interface ParkingDirectoryProps {
   isAuthenticated: boolean;
   initialVehicles: VehicleOption[];
   hasActiveSubscription: boolean;
+  initialFavoriteIds: string[];
   sidebarTop?: React.ReactNode;
 }
 
@@ -54,6 +55,7 @@ export function ParkingDirectory({
   isAuthenticated,
   initialVehicles,
   hasActiveSubscription,
+  initialFavoriteIds,
   sidebarTop,
 }: ParkingDirectoryProps) {
   const router = useRouter();
@@ -61,6 +63,9 @@ export function ParkingDirectory({
   const [expandedMapId, setExpandedMapId] = useState<string | null>(null);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
   const [todayDate, setTodayDate] = useState<string | null>(null);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(initialFavoriteIds);
+  const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
+  const [favoriteNotice, setFavoriteNotice] = useState<string | null>(null);
 
   function openParkingPanel(mapId: string, toggleIfAlreadyOpen = false) {
     setSelectedMapId(mapId);
@@ -70,6 +75,34 @@ export function ParkingDirectory({
     }
     setTodayDate((prev) => prev ?? getTodayDateValue());
     setExpandedMapId(mapId);
+  }
+
+  async function handleToggleFavorite(mapId: string) {
+    if (!isAuthenticated) {
+      setFavoriteNotice('Zaloguj się, aby zapisać parking w ulubionych.');
+      return;
+    }
+
+    setFavoriteNotice(null);
+    setTogglingFavoriteId(mapId);
+    try {
+      const res = await fetch('/api/user/favorites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mapId }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.favoriteIds)) {
+          setFavoriteIds(data.favoriteIds);
+        }
+        router.refresh();
+      }
+    } catch {
+      setFavoriteNotice('Nie udało się zaktualizować ulubionych.');
+    } finally {
+      setTogglingFavoriteId(null);
+    }
   }
 
   // Admin: formularz dodawania nowego parkingu
@@ -250,6 +283,20 @@ export function ParkingDirectory({
             </p>
           </div>
 
+          {favoriteNotice && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
+              <span>{favoriteNotice}</span>
+              {!isAuthenticated && (
+                <Link
+                  href="/login"
+                  className="shrink-0 font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                >
+                  Zaloguj się →
+                </Link>
+              )}
+            </div>
+          )}
+
           {initialMaps.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
               Brak dostępnych parkingów.
@@ -307,11 +354,39 @@ export function ParkingDirectory({
                             {map.location}
                           </p>
                         </div>
-                        <span
-                          className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${availabilityBadgeClass}`}
-                        >
-                          {availabilityLabel}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${availabilityBadgeClass}`}
+                          >
+                            {availabilityLabel}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={togglingFavoriteId === map.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleFavorite(map.id);
+                            }}
+                            title={
+                              favoriteIds.includes(map.id)
+                                ? 'Usuń z ulubionych'
+                                : 'Dodaj do ulubionych'
+                            }
+                            aria-label={
+                              favoriteIds.includes(map.id)
+                                ? `Usuń ${map.name} z ulubionych`
+                                : `Dodaj ${map.name} do ulubionych`
+                            }
+                            aria-pressed={favoriteIds.includes(map.id)}
+                            className={`rounded-lg p-1 text-lg leading-none transition disabled:opacity-50 ${
+                              favoriteIds.includes(map.id)
+                                ? 'text-amber-500 hover:text-amber-600'
+                                : 'text-zinc-300 hover:text-amber-500 dark:text-zinc-600 dark:hover:text-amber-400'
+                            }`}
+                          >
+                            {favoriteIds.includes(map.id) ? '★' : '☆'}
+                          </button>
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
