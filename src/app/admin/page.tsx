@@ -27,6 +27,7 @@ export default function AdminPage() {
   const [newMapName, setNewMapName] = useState('');
   const [newMapLocation, setNewMapLocation] = useState('');
   const [isCreatingMap, setIsCreatingMap] = useState(false);
+  const [deletingMapId, setDeletingMapId] = useState<string | null>(null);
 
   // Formularz dodawania miejsc
   const [spotLabels, setSpotLabels] = useState('');
@@ -37,8 +38,12 @@ export default function AdminPage() {
       const res = await fetch('/api/admin/parking-maps');
       const data = await res.json();
       if (res.ok && data.maps) {
-        setMaps(data.maps);
-        setSelectedMapId((prev) => prev ?? (data.maps.length > 0 ? data.maps[0].id : null));
+        const fetchedMaps: ParkingMap[] = data.maps;
+        setMaps(fetchedMaps);
+        setSelectedMapId((prev) => {
+          if (prev && fetchedMaps.some((m) => m.id === prev)) return prev;
+          return fetchedMaps.length > 0 ? fetchedMaps[0].id : null;
+        });
       } else {
         setError(data.message || 'Nie udało się pobrać parkingów.');
       }
@@ -164,6 +169,34 @@ export default function AdminPage() {
     }
   }
 
+  async function handleDeleteMap(map: ParkingMap) {
+    if (
+      !confirm(
+        `Czy na pewno chcesz usunąć parking "${map.name}" wraz ze wszystkimi jego miejscami?`,
+      )
+    ) {
+      return;
+    }
+
+    setError(null);
+    setDeletingMapId(map.id);
+    try {
+      const res = await fetch(`/api/admin/parking-maps/${map.id}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        await loadMaps();
+      } else {
+        const data = await res.json();
+        alert(data.message || 'Błąd usuwania parkingu');
+      }
+    } catch {
+      alert('Błąd połączenia z serwerem');
+    } finally {
+      setDeletingMapId(null);
+    }
+  }
+
   const selectedMap = maps.find((m) => m.id === selectedMapId);
 
   return (
@@ -233,23 +266,42 @@ export default function AdminPage() {
             </h3>
             <div className="space-y-2">
               {maps.map((m) => (
-                <button
+                <div
                   key={m.id}
-                  onClick={() => setSelectedMapId(m.id)}
-                  className={`w-full text-left rounded-xl p-4 border transition-all ${
+                  className={`flex items-start gap-2 rounded-xl p-4 border transition-all ${
                     selectedMapId === m.id
                       ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/20 shadow-sm'
                       : 'border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900'
                   }`}
                 >
-                  <div className="flex items-start justify-between">
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">{m.name}</span>
-                    <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                      {m.freeSpots}/{m.totalSpots} wolnych
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{m.location}</p>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMapId(m.id)}
+                    className="flex-1 text-left min-w-0"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                        {m.name}
+                      </span>
+                      <span className="shrink-0 inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        {m.freeSpots}/{m.totalSpots} wolnych
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                      {m.location}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingMapId === m.id}
+                    onClick={() => handleDeleteMap(m)}
+                    title={`Usuń parking ${m.name}`}
+                    aria-label={`Usuń parking ${m.name}`}
+                    className="shrink-0 rounded-lg p-1.5 text-xs text-zinc-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition"
+                  >
+                    ✕
+                  </button>
+                </div>
               ))}
             </div>
           </div>
@@ -265,13 +317,21 @@ export default function AdminPage() {
                     </h2>
                     <p className="text-sm text-zinc-500 dark:text-zinc-400">{selectedMap.location}</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
                       Wolne: {selectedMap.freeSpots}
                     </span>
                     <span className="rounded-lg bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                       Łącznie: {selectedMap.totalSpots}
                     </span>
+                    <button
+                      type="button"
+                      disabled={deletingMapId === selectedMap.id}
+                      onClick={() => handleDeleteMap(selectedMap)}
+                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 transition"
+                    >
+                      {deletingMapId === selectedMap.id ? 'Usuwanie...' : 'Usuń parking'}
+                    </button>
                   </div>
                 </div>
 
