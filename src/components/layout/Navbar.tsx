@@ -1,5 +1,6 @@
 'use client';
 
+import { startTransition } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -21,8 +22,10 @@ export function Navbar({ user }: NavbarProps) {
   async function handleLogout() {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
-      router.refresh();
-      router.push('/login');
+      startTransition(() => {
+        router.push('/login');
+        router.refresh();
+      });
     } catch (err) {
       console.error('Błąd wylogowania:', err);
     }

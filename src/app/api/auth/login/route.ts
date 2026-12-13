@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { DUMMY_HASH, verifyPassword } from '@/lib/auth/password';
 import { checkRateLimit, clientIp } from '@/lib/auth/rate-limit';
@@ -7,7 +8,7 @@ import { BAD_JSON, jsonError, jsonOk, readJson } from '@/lib/http';
 import { db } from '@/lib/prisma/db';
 
 export async function POST(request: Request) {
-  const limit = await checkRateLimit(`rl:login:${clientIp(request)}`, 5, 900);
+  const limit = await checkRateLimit(`rl:login:${clientIp(request)}`, 5, 60);
   if (!limit.ok) {
     return Response.json(
       { error: 'RATE_LIMITED', message: 'Too many attempts. Try again later.' },
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
   if (!user.emailVerified) return jsonError(403, 'EMAIL_NOT_VERIFIED');
 
   await createSession(user.id);
+  revalidatePath('/', 'layout');
 
   return jsonOk({ user: { id: user.id, email: user.email, name: user.name } });
 }
