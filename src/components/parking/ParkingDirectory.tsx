@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useParkingSearch } from './ParkingSearchContext';
 
 const ParkingCityMap = dynamic(
   () => import('./ParkingCityMap').then((mod) => mod.ParkingCityMap),
@@ -39,7 +40,7 @@ interface ParkingDirectoryProps {
 /** Interactive directory of available parkings with live search and admin creation form. */
 export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps) {
   const [maps, setMaps] = useState<ParkingMapItem[]>(initialMaps);
-  const [searchQuery, setSearchQuery] = useState('');
+  const { searchQuery } = useParkingSearch();
   const [expandedMapId, setExpandedMapId] = useState<string | null>(null);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
 
@@ -205,7 +206,7 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
         }}
       />
 
-      {/* Nagłówek listy + wyszukiwarka */}
+      {/* Nagłówek listy */}
       <section className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -219,41 +220,6 @@ export function ParkingDirectory({ initialMaps, isAdmin }: ParkingDirectoryProps
               Przeglądaj lokalizacje i sprawdzaj liczbę wolnych miejsc na żywo.
             </p>
           </div>
-        </div>
-
-        <div className="relative">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Szukaj parkingu"
-            placeholder="Szukaj parkingu po nazwie lub adresie..."
-            className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-10 text-sm text-zinc-900 shadow-sm transition placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Wyczyść wyszukiwanie"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-xs text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-            >
-              ✕
-            </button>
-          )}
         </div>
 
         {/* Lista parkingów */}
