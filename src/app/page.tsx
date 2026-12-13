@@ -36,8 +36,15 @@ async function loadUserBookingContext(userId: string): Promise<{
   }
 }
 
-export default async function Home() {
-  const user = await getCurrentUser().catch(() => null);
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ parking?: string }>;
+}) {
+  const [{ parking: initialSelectedMapId }, user] = await Promise.all([
+    searchParams,
+    getCurrentUser().catch(() => null),
+  ]);
   const isAdmin = Boolean(user?.isAdmin);
 
   let initialMaps: ParkingMapItem[] = [];
@@ -95,6 +102,7 @@ export default async function Home() {
         initialVehicles={bookingContext.vehicles}
         hasActiveSubscription={bookingContext.hasActiveSubscription}
         initialFavoriteIds={bookingContext.favoriteIds}
+        initialSelectedMapId={initialSelectedMapId ?? null}
         sidebarTop={subscriptionCard}
       />
     </div>

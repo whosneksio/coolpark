@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 interface ParkingMap {
   id: string;
@@ -102,13 +103,16 @@ export default function FavoritesPage() {
                     ★
                   </button>
                 </div>
-                <div className="mt-5 flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800/80 pt-3">
+                <div className="mt-5 flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800/80 pt-3 gap-2">
                   <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                     ● Wolnych: {map.freeSpots} z {map.totalSpots}
                   </span>
-                  <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 text-[10px] font-semibold px-2 py-0.5">
-                    Ulubiony
-                  </span>
+                  <Link
+                    href={`/?parking=${map.id}`}
+                    className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                  >
+                    Zarezerwuj miejsce →
+                  </Link>
                 </div>
               </div>
             ))}

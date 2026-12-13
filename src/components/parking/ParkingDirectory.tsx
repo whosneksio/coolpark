@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -45,6 +45,7 @@ interface ParkingDirectoryProps {
   initialVehicles: VehicleOption[];
   hasActiveSubscription: boolean;
   initialFavoriteIds: string[];
+  initialSelectedMapId?: string | null;
   sidebarTop?: React.ReactNode;
 }
 
@@ -56,16 +57,44 @@ export function ParkingDirectory({
   initialVehicles,
   hasActiveSubscription,
   initialFavoriteIds,
+  initialSelectedMapId = null,
   sidebarTop,
 }: ParkingDirectoryProps) {
   const router = useRouter();
   const { searchQuery } = useParkingSearch();
-  const [expandedMapId, setExpandedMapId] = useState<string | null>(null);
-  const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
-  const [todayDate, setTodayDate] = useState<string | null>(null);
+  const initialMatchingMap = initialSelectedMapId
+    ? initialMaps.find((m) => m.id === initialSelectedMapId)
+    : undefined;
+  const [expandedMapId, setExpandedMapId] = useState<string | null>(
+    initialMatchingMap ? initialMatchingMap.id : null,
+  );
+  const [selectedMapId, setSelectedMapId] = useState<string | null>(
+    initialMatchingMap ? initialMatchingMap.id : null,
+  );
+  const [todayDate, setTodayDate] = useState<string | null>(() =>
+    initialMatchingMap ? getTodayDateValue() : null,
+  );
+  const [onlyFreeSpots, setOnlyFreeSpots] = useState(false);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [addedVehicles, setAddedVehicles] = useState<VehicleOption[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>(initialFavoriteIds);
   const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
   const [favoriteNotice, setFavoriteNotice] = useState<string | null>(null);
+
+  const vehicles = useMemo(() => {
+    const knownIds = new Set(initialVehicles.map((v) => v.id));
+    return [...initialVehicles, ...addedVehicles.filter((v) => !knownIds.has(v.id))];
+  }, [initialVehicles, addedVehicles]);
+
+  useEffect(() => {
+    if (!initialMatchingMap) return;
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(`parking-card-${initialMatchingMap.id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [initialMatchingMap]);
 
   function openParkingPanel(mapId: string, toggleIfAlreadyOpen = false) {
     setSelectedMapId(mapId);
@@ -116,12 +145,13 @@ export function ParkingDirectory({
 
   const filteredMaps = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return initialMaps;
-    return initialMaps.filter(
-      (map) =>
-        map.name.toLowerCase().includes(q) || map.location.toLowerCase().includes(q),
-    );
-  }, [initialMaps, searchQuery]);
+    return initialMaps.filter((map) => {
+      if (onlyFreeSpots && map.freeSpots <= 0) return false;
+      if (onlyFavorites && !favoriteIds.includes(map.id)) return false;
+      if (!q) return true;
+      return map.name.toLowerCase().includes(q) || map.location.toLowerCase().includes(q);
+    });
+  }, [initialMaps, searchQuery, onlyFreeSpots, onlyFavorites, favoriteIds]);
 
   async function handleCreateParking(e: React.FormEvent) {
     e.preventDefault();
@@ -283,6 +313,36 @@ export function ParkingDirectory({
             </p>
           </div>
 
+          {/* Szybkie filtry listy i mapy */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={onlyFreeSpots}
+              onClick={() => setOnlyFreeSpots((prev) => !prev)}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                onlyFreeSpots
+                  ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                  : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+              }`}
+            >
+              Tylko z wolnymi miejscami
+            </button>
+            {isAuthenticated && (
+              <button
+                type="button"
+                aria-pressed={onlyFavorites}
+                onClick={() => setOnlyFavorites((prev) => !prev)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  onlyFavorites
+                    ? 'border-amber-500 bg-amber-500 text-white shadow-sm'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                }`}
+              >
+                ★ Tylko ulubione
+              </button>
+            )}
+          </div>
+
           {favoriteNotice && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
               <span>{favoriteNotice}</span>
@@ -302,8 +362,24 @@ export function ParkingDirectory({
               Brak dostępnych parkingów.
             </div>
           ) : filteredMaps.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-              Nie znaleziono parkingów pasujących do „{searchQuery.trim()}”.
+            <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 space-y-2">
+              <p>
+                {searchQuery.trim()
+                  ? `Nie znaleziono parkingów pasujących do „${searchQuery.trim()}”.`
+                  : 'Brak parkingów spełniających wybrane filtry.'}
+              </p>
+              {(onlyFreeSpots || onlyFavorites) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyFreeSpots(false);
+                    setOnlyFavorites(false);
+                  }}
+                  className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                >
+                  Wyczyść filtry
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
@@ -427,9 +503,12 @@ export function ParkingDirectory({
                         map={map}
                         isAdmin={isAdmin}
                         isAuthenticated={isAuthenticated}
-                        vehicles={initialVehicles}
+                        vehicles={vehicles}
                         hasActiveSubscription={hasActiveSubscription}
                         defaultDate={todayDate}
+                        onVehicleAdded={(vehicle) =>
+                          setAddedVehicles((prev) => [...prev, vehicle])
+                        }
                       />
                     )}
                   </div>

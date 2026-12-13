@@ -28,6 +28,7 @@ interface ParkingReservationFormProps {
   vehicles: VehicleOption[];
   hasActiveSubscription: boolean;
   defaultDate: string;
+  onVehicleAdded?: (vehicle: VehicleOption) => void;
 }
 
 /** Formats today's local calendar date as `YYYY-MM-DD` for date inputs. */
@@ -45,6 +46,7 @@ export function ParkingReservationForm({
   vehicles,
   hasActiveSubscription,
   defaultDate,
+  onVehicleAdded,
 }: ParkingReservationFormProps) {
   const router = useRouter();
   const canReserve = isAuthenticated && !isAdmin;
@@ -58,6 +60,10 @@ export function ParkingReservationForm({
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
     vehicles[0]?.id ?? '',
   );
+  const [newVehicleName, setNewVehicleName] = useState('');
+  const [newVehiclePlate, setNewVehiclePlate] = useState('');
+  const [isAddingVehicle, setIsAddingVehicle] = useState(false);
+  const [vehicleError, setVehicleError] = useState<string | null>(null);
   const [startDate, setStartDate] = useState<string>(defaultDate);
   const [endDate, setEndDate] = useState<string>(defaultDate);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('blik');
@@ -77,6 +83,44 @@ export function ParkingReservationForm({
     setStartDate(value);
     if (value && endDate && value > endDate) {
       setEndDate(value);
+    }
+  }
+
+  async function handleQuickAddVehicle(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newVehicleName.trim() || !newVehiclePlate.trim()) return;
+
+    setVehicleError(null);
+    setIsAddingVehicle(true);
+    try {
+      const res = await fetch('/api/user/vehicles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newVehicleName.trim(),
+          licensePlate: newVehiclePlate.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.vehicle) {
+        setVehicleError(data.message || 'Nie udało się dodać pojazdu.');
+        return;
+      }
+
+      const created: VehicleOption = {
+        id: data.vehicle.id,
+        name: data.vehicle.name,
+        licensePlate: data.vehicle.licensePlate,
+      };
+      onVehicleAdded?.(created);
+      setSelectedVehicleId(created.id);
+      setNewVehicleName('');
+      setNewVehiclePlate('');
+      router.refresh();
+    } catch {
+      setVehicleError('Błąd połączenia z serwerem.');
+    } finally {
+      setIsAddingVehicle(false);
     }
   }
 
@@ -242,17 +286,62 @@ export function ParkingReservationForm({
           Brak wolnych miejsc dostępnych do rezerwacji na tym parkingu.
         </div>
       ) : vehicles.length === 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900/50 dark:bg-amber-950/20">
-          <p className="text-xs text-amber-900 dark:text-amber-200">
-            Aby zarezerwować miejsce, musisz najpierw dodać przynajmniej jedno auto do swojego konta.
-          </p>
-          <Link
-            href="/vehicles"
-            className="shrink-0 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            Dodaj auto →
-          </Link>
-        </div>
+        <form
+          onSubmit={handleQuickAddVehicle}
+          className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3 dark:border-amber-900/50 dark:bg-amber-950/20"
+        >
+          <div>
+            <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+              Dodaj swoje pierwsze auto, aby dokończyć rezerwację
+            </p>
+            <p className="mt-0.5 text-[11px] text-amber-800/90 dark:text-amber-300/90">
+              Możesz zapisać pojazd od razu tutaj — bez wychodzenia z mapy.
+            </p>
+          </div>
+
+          {vehicleError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+              {vehicleError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <input
+              type="text"
+              required
+              value={newVehicleName}
+              onChange={(e) => setNewVehicleName(e.target.value)}
+              placeholder="Marka i model (np. Skoda Octavia)"
+              aria-label="Marka i model pojazdu"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+            />
+            <input
+              type="text"
+              required
+              value={newVehiclePlate}
+              onChange={(e) => setNewVehiclePlate(e.target.value)}
+              placeholder="Nr rejestracyjny (np. WA 88990)"
+              aria-label="Numer rejestracyjny pojazdu"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs uppercase text-zinc-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link
+              href="/vehicles"
+              className="text-[11px] font-medium text-zinc-600 hover:underline dark:text-zinc-400"
+            >
+              Przejdź do Moich pojazdów
+            </Link>
+            <button
+              type="submit"
+              disabled={isAddingVehicle}
+              className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
+            >
+              {isAddingVehicle ? 'Zapisywanie...' : '+ Zapisz auto'}
+            </button>
+          </div>
+        </form>
       ) : (
         <form
           onSubmit={handleReserve}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 interface Spot {
   id: string;
@@ -18,6 +19,7 @@ interface ParkingMap {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
   const [maps, setMaps] = useState<ParkingMap[]>([]);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -28,6 +30,12 @@ export default function AdminPage() {
   const [newMapLocation, setNewMapLocation] = useState('');
   const [isCreatingMap, setIsCreatingMap] = useState(false);
   const [deletingMapId, setDeletingMapId] = useState<string | null>(null);
+
+  // Edycja istniejącego parkingu
+  const [editingMapId, setEditingMapId] = useState<string | null>(null);
+  const [editMapName, setEditMapName] = useState('');
+  const [editMapLocation, setEditMapLocation] = useState('');
+  const [isSavingMap, setIsSavingMap] = useState(false);
 
   // Formularz dodawania miejsc
   const [spotLabels, setSpotLabels] = useState('');
@@ -185,7 +193,9 @@ export default function AdminPage() {
         method: 'DELETE',
       });
       if (res.ok) {
+        if (editingMapId === map.id) setEditingMapId(null);
         await loadMaps();
+        router.refresh();
       } else {
         const data = await res.json();
         alert(data.message || 'Błąd usuwania parkingu');
@@ -194,6 +204,43 @@ export default function AdminPage() {
       alert('Błąd połączenia z serwerem');
     } finally {
       setDeletingMapId(null);
+    }
+  }
+
+  function startEditingMap(map: ParkingMap) {
+    setError(null);
+    setEditingMapId(map.id);
+    setEditMapName(map.name);
+    setEditMapLocation(map.location);
+  }
+
+  async function handleSaveMap(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingMapId || !editMapName.trim() || !editMapLocation.trim()) return;
+
+    setError(null);
+    setIsSavingMap(true);
+    try {
+      const res = await fetch(`/api/admin/parking-maps/${editingMapId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editMapName.trim(),
+          location: editMapLocation.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setEditingMapId(null);
+        await loadMaps();
+        router.refresh();
+      } else {
+        alert(data.message || 'Nie udało się zapisać zmian parkingu.');
+      }
+    } catch {
+      alert('Błąd połączenia z serwerem.');
+    } finally {
+      setIsSavingMap(false);
     }
   }
 
@@ -276,7 +323,12 @@ export default function AdminPage() {
                 >
                   <button
                     type="button"
-                    onClick={() => setSelectedMapId(m.id)}
+                    onClick={() => {
+                      setSelectedMapId(m.id);
+                      if (editingMapId && editingMapId !== m.id) {
+                        setEditingMapId(null);
+                      }
+                    }}
                     className="flex-1 text-left min-w-0"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -310,29 +362,87 @@ export default function AdminPage() {
           {selectedMap && (
             <div className="lg:col-span-2 space-y-6">
               <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-zinc-100 dark:border-zinc-800 gap-4">
-                  <div>
-                    <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
-                      {selectedMap.name}
-                    </h2>
-                    <p className="text-sm text-zinc-500 dark:text-zinc-400">{selectedMap.location}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                      Wolne: {selectedMap.freeSpots}
-                    </span>
-                    <span className="rounded-lg bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                      Łącznie: {selectedMap.totalSpots}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={deletingMapId === selectedMap.id}
-                      onClick={() => handleDeleteMap(selectedMap)}
-                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 transition"
-                    >
-                      {deletingMapId === selectedMap.id ? 'Usuwanie...' : 'Usuń parking'}
-                    </button>
-                  </div>
+                <div className="pb-6 border-b border-zinc-100 dark:border-zinc-800">
+                  {editingMapId === selectedMap.id ? (
+                    <form onSubmit={handleSaveMap} className="space-y-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                            Nazwa parkingu
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={editMapName}
+                            onChange={(e) => setEditMapName(e.target.value)}
+                            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                            Lokalizacja / Adres
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={editMapLocation}
+                            onChange={(e) => setEditMapLocation(e.target.value)}
+                            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="submit"
+                          disabled={isSavingMap}
+                          className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition"
+                        >
+                          {isSavingMap ? 'Zapisywanie...' : 'Zapisz zmiany'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingMapId(null)}
+                          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 transition"
+                        >
+                          Anuluj
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
+                          {selectedMap.name}
+                        </h2>
+                        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                          {selectedMap.location}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-lg bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                          Wolne: {selectedMap.freeSpots}
+                        </span>
+                        <span className="rounded-lg bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          Łącznie: {selectedMap.totalSpots}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => startEditingMap(selectedMap)}
+                          className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/70 transition"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingMapId === selectedMap.id}
+                          onClick={() => handleDeleteMap(selectedMap)}
+                          className="rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 transition"
+                        >
+                          {deletingMapId === selectedMap.id ? 'Usuwanie...' : 'Usuń parking'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Formularz dodawania miejsc */}

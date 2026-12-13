@@ -48,13 +48,24 @@ export async function POST() {
     await db.orm.public.Subscription.where({ id: sub.id }).update({ status: 'replaced' });
   }
 
-  // Tworzymy nową subskrypcję
-  const newSub = await db.orm.public.Subscription.create({
-    userId: user.id,
-    startsAt: now.toISOString(),
-    endsAt: endsAt.toISOString(),
-    amountCents: SUBSCRIPTION_PLAN.amountCents,
-    status: 'active',
+  // Tworzymy nową subskrypcję i zapisujemy transakcję
+  const newSub = await db.transaction(async (tx) => {
+    const created = await tx.orm.public.Subscription.create({
+      userId: user.id,
+      startsAt: now.toISOString(),
+      endsAt: endsAt.toISOString(),
+      amountCents: SUBSCRIPTION_PLAN.amountCents,
+      status: 'active',
+    });
+
+    await tx.orm.public.Transaction.create({
+      userId: user.id,
+      amountCents: SUBSCRIPTION_PLAN.amountCents,
+      type: 'subscription_payment',
+      description: `${SUBSCRIPTION_PLAN.name} (${SUBSCRIPTION_PLAN.durationDays} dni)`,
+    });
+
+    return created;
   });
 
   return jsonOk({ subscription: newSub }, 201);
