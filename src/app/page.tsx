@@ -1,14 +1,32 @@
 import Link from 'next/link';
+import {
+  ParkingDirectory,
+  type ParkingMapItem,
+} from '@/components/parking/ParkingDirectory';
 import { getCurrentUser } from '@/lib/auth/session';
+import { db } from '@/lib/prisma/db';
+
+export const dynamic = 'force-dynamic';
 
 export default async function Home() {
   const user = await getCurrentUser().catch(() => null);
 
+  let initialMaps: ParkingMapItem[] = [];
+  try {
+    initialMaps = await db.orm.public.ParkingMap
+      .include('spots', (spots) => spots.select('id', 'label', 'isAvailable'))
+      .all();
+  } catch {
+    initialMaps = [];
+  }
+
   return (
     <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12 items-start">
-        {/* Lewa kolumna */}
-        <div className="md:col-span-8 space-y-8" />
+        {/* Lewa kolumna: Lista parkingów */}
+        <div className="md:col-span-8">
+          <ParkingDirectory initialMaps={initialMaps} isAdmin={Boolean(user?.isAdmin)} />
+        </div>
 
         {/* Prawa kolumna (z boku): Reklama subskrypcji */}
         <aside className="md:col-span-4">

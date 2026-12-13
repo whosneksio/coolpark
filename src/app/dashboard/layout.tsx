@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { LoginRequiredPrompt } from '@/components/auth/LoginRequiredPrompt';
 import { getCurrentUser } from '@/lib/auth/session';
 
 export default async function DashboardLayout({
@@ -7,10 +7,6 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const user = await getCurrentUser().catch(() => null);
-
-  if (!user) {
-    redirect('/login');
-  }
 
   return (
     <div className="flex-1 bg-zinc-50 dark:bg-zinc-950">
@@ -24,11 +20,20 @@ export default async function DashboardLayout({
               Szczegółowe informacje o Twoim profilu i ustawienia bezpieczeństwa.
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-            ● Konto aktywne i zweryfikowane
-          </div>
+          {user && (
+            <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+              ● Konto aktywne i zweryfikowane
+            </div>
+          )}
         </div>
-        {children}
+        {user ? (
+          children
+        ) : (
+          <LoginRequiredPrompt
+            title="Zaloguj się, aby zobaczyć swoje konto"
+            description="Musisz się zalogować, aby przeglądać dane swojego profilu, zarządzać subskrypcją i zmieniać ustawienia konta."
+          />
+        )}
       </div>
     </div>
   );

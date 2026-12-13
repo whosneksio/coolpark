@@ -43,19 +43,15 @@ export function Navbar({ user }: NavbarProps) {
       <Link href="/" className={linkClass('/')}>
         Parkingi
       </Link>
-      {user && (
-        <>
-          <Link href="/dashboard" className={linkClass('/dashboard')}>
-            Moje konto
-          </Link>
-          <Link href="/favorites" className={linkClass('/favorites')}>
-            Ulubione parkingi
-          </Link>
-          <Link href="/vehicles" className={linkClass('/vehicles')}>
-            Moje pojazdy
-          </Link>
-        </>
-      )}
+      <Link href="/dashboard" className={linkClass('/dashboard')}>
+        Moje konto
+      </Link>
+      <Link href="/favorites" className={linkClass('/favorites')}>
+        Ulubione parkingi
+      </Link>
+      <Link href="/vehicles" className={linkClass('/vehicles')}>
+        Moje pojazdy
+      </Link>
       {user?.isAdmin && (
         <Link
           href="/admin"
