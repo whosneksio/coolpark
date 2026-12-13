@@ -21,6 +21,13 @@ export async function DELETE(
     if (reservation.status !== 'cancelled') {
       await tx.orm.public.Reservation.where({ id }).update({ status: 'cancelled' });
 
+      const payment = await tx.orm.public.Payment.where({ reservationId: id }).first();
+      if (payment && payment.status === 'paid') {
+        await tx.orm.public.Payment.where({ id: payment.id }).update({
+          status: payment.amountCents > 0 ? 'refunded' : 'cancelled',
+        });
+      }
+
       const otherConfirmed = await tx.orm.public.Reservation
         .where({ parkingSpotId: reservation.parkingSpotId, status: 'confirmed' })
         .first();

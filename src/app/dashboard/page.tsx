@@ -3,6 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import {
+  formatDayRangePl,
+  formatPlnFromCents,
+  PAYMENT_METHOD_LABELS,
+} from '@/lib/parking/pricing';
 
 interface UserProfile {
   id: string;
@@ -50,6 +55,15 @@ interface UserReservation {
     name: string;
     licensePlate: string;
   };
+  payment?: {
+    id: string;
+    amountCents: number;
+    status: string;
+    receipt?: {
+      method?: string;
+      days?: number;
+    } | null;
+  } | null;
 }
 
 export default function DashboardPage() {
@@ -341,16 +355,25 @@ export default function DashboardPage() {
                       </p>
 
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {new Date(res.startsAt).toLocaleString('pl-PL', {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })}{' '}
-                        —{' '}
-                        {new Date(res.endsAt).toLocaleString('pl-PL', {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })}
+                        Termin: {formatDayRangePl(res.startsAt, res.endsAt)}
                       </p>
+
+                      {res.payment && (
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                          Płatność:{' '}
+                          <strong className="text-zinc-700 dark:text-zinc-200">
+                            {formatPlnFromCents(res.payment.amountCents)}
+                          </strong>
+                          {res.payment.receipt?.method &&
+                            res.payment.receipt.method in PAYMENT_METHOD_LABELS &&
+                            ` • ${
+                              PAYMENT_METHOD_LABELS[
+                                res.payment.receipt.method as keyof typeof PAYMENT_METHOD_LABELS
+                              ]
+                            }`}
+                          {res.payment.status === 'refunded' ? ' (zwrot)' : ''}
+                        </p>
+                      )}
                     </div>
 
                     {isConfirmed && (
@@ -372,71 +395,73 @@ export default function DashboardPage() {
       )}
 
       {/* 3. SUBSKRYPCJA (JEDEN PROSTY PLAN) */}
-      <div
-        id="subskrypcje"
-        className="max-w-2xl scroll-mt-24 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 space-y-6"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-100 dark:border-zinc-800">
-          <div>
-            <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-              Subskrypcja
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              {plan?.description || 'Jeden prosty abonament na wygodne parkowanie.'}
-            </p>
+      {!profile?.isAdmin && (
+        <div
+          id="subskrypcje"
+          className="max-w-2xl scroll-mt-24 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 space-y-6"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-100 dark:border-zinc-800">
+            <div>
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                Subskrypcja
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                {plan?.description || 'Jeden prosty abonament na wygodne parkowanie.'}
+              </p>
+            </div>
+
+            {subscription ? (
+              <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                ● Aktywna do {new Date(subscription.endsAt).toLocaleDateString('pl-PL')}
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                Nieaktywna
+              </span>
+            )}
           </div>
 
-          {subscription ? (
-            <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              ● Aktywna do {new Date(subscription.endsAt).toLocaleDateString('pl-PL')}
-            </span>
-          ) : (
-            <span className="inline-flex items-center rounded-full bg-zinc-100 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-              Nieaktywna
-            </span>
-          )}
-        </div>
+          {plan && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="space-y-3">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+                    {plan.pricePln} zł
+                  </span>
+                  <span className="text-xs text-zinc-500">/ miesiąc</span>
+                </div>
 
-        {plan && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="space-y-3">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
-                  {plan.pricePln} zł
-                </span>
-                <span className="text-xs text-zinc-500">/ miesiąc</span>
+                <ul className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                  {plan.features.map((feature, i) => (
+                    <li key={i} className="flex items-center gap-2">
+                      <span className="text-blue-600 font-bold">✓</span>
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              <ul className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
-                {plan.features.map((feature, i) => (
-                  <li key={i} className="flex items-center gap-2">
-                    <span className="text-blue-600 font-bold">✓</span>
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="sm:min-w-[180px]">
+                {subscription ? (
+                  <button
+                    onClick={handleCancelSubscription}
+                    className="w-full rounded-xl border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/30 transition"
+                  >
+                    Anuluj subskrypcję
+                  </button>
+                ) : (
+                  <Link
+                    href="/subscription"
+                    className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
+                  >
+                    Aktywuj subskrypcję
+                  </Link>
+                )}
+              </div>
             </div>
-
-            <div className="sm:min-w-[180px]">
-              {subscription ? (
-                <button
-                  onClick={handleCancelSubscription}
-                  className="w-full rounded-xl border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/30 transition"
-                >
-                  Anuluj subskrypcję
-                </button>
-              ) : (
-                <Link
-                  href="/subscription"
-                  className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
-                >
-                  Aktywuj subskrypcję
-                </Link>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* MODAL (WYSKAKUJĄCE OKIENKO) ZMIANY HASŁA */}
       {isPasswordModalOpen && (

@@ -3,6 +3,16 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import {
+  countReservationDays,
+  DAILY_PARKING_PRICE_CENTS,
+  DAILY_PARKING_PRICE_PLN,
+  formatDayRangePl,
+  formatPlnFromCents,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
+  type PaymentMethod,
+} from '@/lib/parking/pricing';
 import type { ParkingMapItem } from './ParkingDirectory';
 
 export interface VehicleOption {
@@ -16,38 +26,25 @@ interface ParkingReservationFormProps {
   isAdmin: boolean;
   isAuthenticated: boolean;
   vehicles: VehicleOption[];
-  defaultStartsAt: string;
-  defaultEndsAt: string;
+  hasActiveSubscription: boolean;
+  defaultDate: string;
 }
 
-/** Formats a Date object as a local `YYYY-MM-DDTHH:mm` string for `datetime-local` inputs. */
-export function toDateTimeLocalValue(date: Date): string {
+/** Formats today's local calendar date as `YYYY-MM-DD` for date inputs. */
+export function getTodayDateValue(): string {
+  const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** Returns default reservation start/end strings rounded up to the next 15-minute slot. */
-export function getDefaultReservationWindow(): { startsAt: string; endsAt: string } {
-  const start = new Date();
-  start.setSeconds(0, 0);
-  const remainder = start.getMinutes() % 15;
-  start.setMinutes(start.getMinutes() + (remainder === 0 ? 15 : 15 - remainder));
-
-  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
-  return {
-    startsAt: toDateTimeLocalValue(start),
-    endsAt: toDateTimeLocalValue(end),
-  };
-}
-
-/** Spot picker, vehicle selector, and time-window reservation form for an expanded parking. */
+/** Day-only spot picker, vehicle selector, and payment checkout for an expanded parking. */
 export function ParkingReservationForm({
   map,
   isAdmin,
   isAuthenticated,
   vehicles,
-  defaultStartsAt,
-  defaultEndsAt,
+  hasActiveSubscription,
+  defaultDate,
 }: ParkingReservationFormProps) {
   const router = useRouter();
   const canReserve = isAuthenticated && !isAdmin;
@@ -61,8 +58,9 @@ export function ParkingReservationForm({
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
     vehicles[0]?.id ?? '',
   );
-  const [startsAt, setStartsAt] = useState<string>(defaultStartsAt);
-  const [endsAt, setEndsAt] = useState<string>(defaultEndsAt);
+  const [startDate, setStartDate] = useState<string>(defaultDate);
+  const [endDate, setEndDate] = useState<string>(defaultDate);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('blik');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
@@ -70,21 +68,26 @@ export function ParkingReservationForm({
   } | null>(null);
 
   const selectedSpot = map.spots.find((s) => s.id === selectedSpotId) ?? null;
+  const daysCount = countReservationDays(startDate, endDate);
+  const totalAmountCents = hasActiveSubscription
+    ? 0
+    : daysCount * DAILY_PARKING_PRICE_CENTS;
+
+  function handleStartDateChange(value: string) {
+    setStartDate(value);
+    if (value && endDate && value > endDate) {
+      setEndDate(value);
+    }
+  }
 
   async function handleReserve(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedSpotId || !selectedVehicleId) return;
 
-    const startDate = new Date(startsAt);
-    const endDate = new Date(endsAt);
-    if (
-      Number.isNaN(startDate.getTime()) ||
-      Number.isNaN(endDate.getTime()) ||
-      endDate.getTime() <= startDate.getTime()
-    ) {
+    if (daysCount <= 0) {
       setStatusMessage({
         type: 'error',
-        text: 'Godzina zakończenia rezerwacji musi być późniejsza niż rozpoczęcia.',
+        text: 'Dzień zakończenia nie może być wcześniejszy niż dzień rozpoczęcia.',
       });
       return;
     }
@@ -98,8 +101,9 @@ export function ParkingReservationForm({
         body: JSON.stringify({
           parkingSpotId: selectedSpotId,
           vehicleId: selectedVehicleId,
-          startsAt: startDate.toISOString(),
-          endsAt: endDate.toISOString(),
+          startDate,
+          endDate,
+          paymentMethod,
         }),
       });
       const data = await res.json();
@@ -115,12 +119,24 @@ export function ParkingReservationForm({
       const vehicle = vehicles.find((v) => v.id === selectedVehicleId);
       const nextSpotId =
         map.spots.find((s) => s.id !== selectedSpotId && s.isAvailable)?.id ?? null;
+      const paidCents =
+        typeof data.payment?.amountCents === 'number'
+          ? data.payment.amountCents
+          : totalAmountCents;
+      const dateLabel = formatDayRangePl(
+        `${startDate}T00:00:00.000Z`,
+        `${endDate}T23:59:59.999Z`,
+      );
+      const paymentSummary = hasActiveSubscription
+        ? 'opłacono w ramach Abonamentu CoolPark (0 zł)'
+        : `opłacono ${formatPlnFromCents(paidCents)} (${PAYMENT_METHOD_LABELS[paymentMethod]})`;
+
       setSelectedSpotId(nextSpotId);
       setStatusMessage({
         type: 'success',
-        text: `Zarezerwowano miejsce ${selectedSpot?.label ?? ''} na parkingu ${map.name}${
+        text: `Zarezerwowano miejsce ${selectedSpot?.label ?? ''} (${dateLabel}) na parkingu ${map.name}${
           vehicle ? ` dla auta ${vehicle.name} (${vehicle.licensePlate})` : ''
-        }.`,
+        } — ${paymentSummary}.`,
       });
       router.refresh();
     } catch {
@@ -154,7 +170,7 @@ export function ParkingReservationForm({
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 md:grid-cols-8">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
             {map.spots.map((spot) => {
               const isSelected = canReserve && selectedSpotId === spot.id;
               return (
@@ -259,7 +275,7 @@ export function ParkingReservationForm({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label
@@ -268,12 +284,14 @@ export function ParkingReservationForm({
                 >
                   Wybierz auto
                 </label>
-                <Link
-                  href="/vehicles"
-                  className="text-[11px] font-semibold text-blue-600 hover:underline dark:text-blue-300"
-                >
-                  + Dodaj auto
-                </Link>
+                {hasActiveSubscription && (
+                  <Link
+                    href="/vehicles"
+                    className="text-[11px] font-semibold text-blue-600 hover:underline dark:text-blue-300"
+                  >
+                    + Dodaj auto
+                  </Link>
+                )}
               </div>
               <select
                 id={`vehicle-${map.id}`}
@@ -290,39 +308,100 @@ export function ParkingReservationForm({
               </select>
             </div>
 
-            <div>
-              <label
-                htmlFor={`starts-${map.id}`}
-                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
-              >
-                Od kiedy
-              </label>
-              <input
-                id={`starts-${map.id}`}
-                type="datetime-local"
-                required
-                value={startsAt}
-                onChange={(e) => setStartsAt(e.target.value)}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-              />
-            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor={`starts-${map.id}`}
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                >
+                  Od dnia
+                </label>
+                <input
+                  id={`starts-${map.id}`}
+                  type="date"
+                  min={defaultDate}
+                  required
+                  value={startDate}
+                  onChange={(e) => handleStartDateChange(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                />
+              </div>
 
-            <div>
-              <label
-                htmlFor={`ends-${map.id}`}
-                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
-              >
-                Do kiedy
-              </label>
-              <input
-                id={`ends-${map.id}`}
-                type="datetime-local"
-                required
-                value={endsAt}
-                onChange={(e) => setEndsAt(e.target.value)}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-              />
+              <div>
+                <label
+                  htmlFor={`ends-${map.id}`}
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1"
+                >
+                  Do dnia
+                </label>
+                <input
+                  id={`ends-${map.id}`}
+                  type="date"
+                  min={startDate || defaultDate}
+                  required
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                />
+              </div>
             </div>
+          </div>
+
+          {/* Sekcja płatności */}
+          <div className="border-t border-zinc-200/80 pt-3 dark:border-zinc-800 space-y-3">
+            {hasActiveSubscription ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+                <span>
+                  Masz aktywny <strong>Abonament CoolPark</strong> — rezerwacja na{' '}
+                  {daysCount} {daysCount === 1 ? 'dzień' : 'dni'} bez dodatkowych opłat.
+                </span>
+                <strong className="text-sm">0 zł</strong>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                  <span>
+                    Czas trwania:{' '}
+                    <strong>
+                      {daysCount} {daysCount === 1 ? 'dzień' : 'dni'}
+                    </strong>{' '}
+                    ({DAILY_PARKING_PRICE_PLN} zł / dzień)
+                  </span>
+                  <span>
+                    Do zapłaty:{' '}
+                    <strong className="text-sm text-zinc-900 dark:text-zinc-50">
+                      {formatPlnFromCents(totalAmountCents)}
+                    </strong>
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Bez subskrypcji: limit 1 pojazdu i 1 rezerwacji na dany dzień.
+                </p>
+
+                <div className="space-y-2">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    Metoda płatności
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {PAYMENT_METHODS.map((method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setPaymentMethod(method)}
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                          paymentMethod === method
+                            ? 'border-blue-600 bg-blue-50 text-blue-600 dark:border-blue-400 dark:bg-blue-950/40 dark:text-blue-300'
+                            : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                        }`}
+                      >
+                        {PAYMENT_METHOD_LABELS[method]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -334,10 +413,14 @@ export function ParkingReservationForm({
             </span>
             <button
               type="submit"
-              disabled={isSubmitting || !selectedSpotId || !selectedVehicleId}
+              disabled={isSubmitting || !selectedSpotId || !selectedVehicleId || daysCount <= 0}
               className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
             >
-              {isSubmitting ? 'Rezerwowanie...' : 'Zarezerwuj miejsce'}
+              {isSubmitting
+                ? 'Przetwarzanie płatności...'
+                : hasActiveSubscription
+                  ? 'Potwierdź rezerwację (0 zł)'
+                  : `Zapłać ${formatPlnFromCents(totalAmountCents)} i zarezerwuj`}
             </button>
           </div>
         </form>

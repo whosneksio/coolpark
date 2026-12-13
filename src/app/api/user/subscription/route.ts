@@ -11,7 +11,7 @@ export const SUBSCRIPTION_PLAN = {
   description: 'Jeden prosty abonament na wygodne parkowanie na wszystkich parkingach.',
   features: [
     'Dostęp do wszystkich parkingów CoolPark',
-    'Gwarantowane wolne miejsce',
+    'Nielimitowana liczba pojazdów i rezerwacji dziennie',
     'Rezerwacja bez dodatkowych opłat',
   ],
 };

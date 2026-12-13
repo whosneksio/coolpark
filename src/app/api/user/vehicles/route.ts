@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth/session';
 import { BAD_JSON, jsonError, jsonOk, readJson } from '@/lib/http';
+import { hasActiveUserSubscription } from '@/lib/parking/subscription';
 import { db } from '@/lib/prisma/db';
 
 const vehicleSchema = z.object({
@@ -29,6 +30,20 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return jsonError(401, 'UNAUTHENTICATED');
+
+  const hasActiveSubscription = await hasActiveUserSubscription(user.id);
+  if (!hasActiveSubscription) {
+    const existingVehicles = await db.orm.public.Vehicle
+      .where({ userId: user.id })
+      .all();
+    if (existingVehicles.length >= 1) {
+      return jsonError(
+        403,
+        'VEHICLE_LIMIT_REACHED',
+        'Bez aktywnej subskrypcji możesz mieć maksymalnie 1 pojazd. Aktywuj subskrypcję, aby dodać więcej aut.',
+      );
+    }
+  }
 
   const body = await readJson(request);
   if (body === BAD_JSON) return jsonError(400, 'INVALID_JSON');

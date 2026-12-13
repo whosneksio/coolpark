@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 
 interface Vehicle {
   id: string;
@@ -10,7 +11,9 @@ interface Vehicle {
 
 export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Formularz nowego pojazdu
   const [vehName, setVehName] = useState('');
@@ -31,10 +34,19 @@ export default function VehiclesPage() {
 
   useEffect(() => {
     let ignore = false;
-    fetch('/api/user/vehicles')
-      .then((res) => res.json())
-      .then((data) => {
-        if (!ignore && data.vehicles) setVehicles(data.vehicles);
+    Promise.all([
+      fetch('/api/user/vehicles').then((res) => res.json()),
+      fetch('/api/user/subscription').then((res) => res.json()),
+    ])
+      .then(([vehData, subData]) => {
+        if (ignore) return;
+        if (vehData.vehicles) setVehicles(vehData.vehicles);
+        if (
+          subData.subscription &&
+          new Date(subData.subscription.endsAt).getTime() > Date.now()
+        ) {
+          setHasActiveSubscription(true);
+        }
       })
       .catch((err) => console.error(err))
       .finally(() => {
@@ -50,6 +62,7 @@ export default function VehiclesPage() {
     e.preventDefault();
     if (!vehName.trim() || !vehPlate.trim()) return;
 
+    setErrorMessage(null);
     setIsAddingVeh(true);
     try {
       const res = await fetch('/api/user/vehicles', {
@@ -63,7 +76,7 @@ export default function VehiclesPage() {
         await loadVehicles();
       } else {
         const data = await res.json();
-        alert(data.message || 'Błąd dodawania pojazdu');
+        setErrorMessage(data.message || 'Błąd dodawania pojazdu');
       }
     } finally {
       setIsAddingVeh(false);
@@ -96,10 +109,35 @@ export default function VehiclesPage() {
         </h2>
         <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-6">
           Zapisane pojazdy powiązane z Twoim kontem.
+          {!hasActiveSubscription && ' Bez aktywnej subskrypcji limit wynosi 1 pojazd.'}
         </p>
 
-        {/* Formularz dodawania pojazdu */}
-        <form onSubmit={handleAddVehicle} className="space-y-4 mb-8">
+        {errorMessage && (
+          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+            {errorMessage}
+          </div>
+        )}
+
+        {/* Formularz dodawania pojazdu lub informacja o limicie bez subskrypcji */}
+        {!hasActiveSubscription && vehicles.length >= 1 ? (
+          <div className="mb-8 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900/50 dark:bg-amber-950/20">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                Osiągnięto limit 1 pojazdu dla konta bez subskrypcji
+              </p>
+              <p className="text-xs text-amber-800/90 dark:text-amber-300/90">
+                Usuń obecne auto, aby dodać inne, albo aktywuj Abonament CoolPark, aby dodawać wiele pojazdów.
+              </p>
+            </div>
+            <Link
+              href="/subscription"
+              className="shrink-0 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+            >
+              Aktywuj subskrypcję →
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleAddVehicle} className="space-y-4 mb-8">
           <div>
             <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
               Marka i model
@@ -134,6 +172,7 @@ export default function VehiclesPage() {
             {isAddingVeh ? 'Dodawanie...' : '+ Dodaj auto'}
           </button>
         </form>
+        )}
 
         {/* Lista aut */}
         {vehicles.length === 0 ? (

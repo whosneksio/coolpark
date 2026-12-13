@@ -328,7 +328,7 @@ export function ParkingCityMap({
         </span>
       </div>
 
-      <div className="relative z-0 h-[340px] w-full sm:h-[400px]">
+      <div className="relative z-0 h-[340px] w-full sm:h-[420px] lg:h-[500px]">
         <div ref={containerRef} className="h-full w-full" />
       </div>
     </div>
